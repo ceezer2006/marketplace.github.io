@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Messages — StudentSkill</title>
+  <link rel="stylesheet" href="../assets/css/main.css">
+  <style>
+    body { overflow: hidden; }
+    .messages-page { display: flex; flex-direction: column; height: 100vh; }
+    .messages-page > .navbar { flex-shrink: 0; }
+    .messages-body { flex: 1; overflow: hidden; }
+  </style>
+</head>
+<body>
+
+<div class="messages-page">
+  <div id="navbar-container"></div>
+
+  <div class="messages-body">
+    <div class="messages-layout" style="height:100%;border-radius:0;border-left:none;border-right:none;">
+
+      <!-- Conversations List -->
+      <div class="conversations-list" id="convList">
+        <div class="conv-header">
+          <h3>💬 Messages</h3>
+        </div>
+        <!-- Injected by JS -->
+      </div>
+
+      <!-- Chat Window -->
+      <div class="chat-window" id="chatWindow">
+        <div class="empty-state" style="margin:auto;">
+          <div class="empty-icon">💬</div>
+          <h3>Select a conversation</h3>
+          <p>Choose a chat from the left to start messaging</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/ui.js"></script>
+<script>
+  renderNavbar('messages');
+
+  if (!SSM.state.currentUser) {
+    window.location.href = '../login.html';
+  }
+
+  const user = SSM.state.currentUser;
+  const urlUserId = getParam('user');
+
+  // If a userId is passed, find or create a conversation
+  if (urlUserId && urlUserId !== user.id) {
+    let conv = SSM.conversations.find(c =>
+      c.participants.includes(user.id) && c.participants.includes(urlUserId)
+    );
+    if (!conv) {
+      conv = { id: 'conv' + Date.now(), participants: [user.id, urlUserId], serviceId: null };
+      SSM.conversations.push(conv);
+    }
+    SSM.state.activeConversation = conv.id;
+  }
+
+  function renderConvList() {
+    const convs = SSM.getUserConversations(user.id);
+    const list  = document.getElementById('convList');
+
+    if (!convs.length) {
+      list.innerHTML = `<div class="conv-header"><h3>💬 Messages</h3></div>
+        <div class="empty-state" style="padding:2rem 1rem;">
+          <div class="empty-icon" style="font-size:2rem;">📭</div>
+          <p style="font-size:.8rem;">No messages yet</p>
+        </div>`;
+      return;
+    }
+
+    list.innerHTML = `<div class="conv-header"><h3>💬 Messages</h3></div>`;
+    convs.forEach(conv => {
+      const otherId = conv.participants.find(id => id !== user.id);
+      const other   = SSM.getUser(otherId);
+      const msgs    = SSM.getConversationMessages(conv.id);
+      const last    = msgs[msgs.length - 1];
+      const isActive = conv.id === SSM.state.activeConversation;
+
+      list.innerHTML += `
+        <div class="conversation-item ${isActive ? 'active' : ''}" onclick="openConversation('${conv.id}')">
+          <div class="conv-avatar">${other?.avatar || '?'}</div>
+          <div class="conv-info">
+            <div class="conv-name">${other?.name || 'Unknown'}</div>
+            <div class="conv-preview">${last ? last.text : 'Start a conversation'}</div>
+          </div>
+          <div class="conv-time">${last ? formatTime(last.timestamp) : ''}</div>
+        </div>
+      `;
+    });
+  }
+
+  function openConversation(convId) {
+    SSM.state.activeConversation = convId;
+    const conv  = SSM.conversations.find(c => c.id === convId);
+    const otherId = conv.participants.find(id => id !== user.id);
+    const other = SSM.getUser(otherId);
+    const msgs  = SSM.getConversationMessages(convId);
+
+    renderConvList();
+
+    const win = document.getElementById('chatWindow');
+    win.innerHTML = `
+      <div class="chat-header">
+        <div class="conv-avatar">${other?.avatar || '?'}</div>
+        <div>
+          <div style="font-weight:600;">${other?.name || 'Unknown'}</div>
+          <div style="font-size:.8rem;color:var(--text-muted);">${other?.university || other?.role || ''}</div>
+        </div>
+        <a href="../profile.html?id=${otherId}" class="btn btn-ghost btn-sm" style="margin-left:auto;">View Profile</a>
+      </div>
+
+      <div class="chat-messages" id="chatMessages">
+        ${msgs.map(m => renderBubble(m)).join('')}
+        ${msgs.length === 0 ? `<div class="empty-state" style="margin:auto;"><div class="empty-icon">👋</div><p>Say hello to ${other?.name?.split(' ')[0]}!</p></div>` : ''}
+      </div>
+
+      <div class="chat-input-area">
+        <input type="text" id="chatInput" placeholder="Type a message…" onkeydown="if(event.key==='Enter')sendMsg('${convId}')">
+        <button class="btn btn-primary btn-sm" onclick="sendMsg('${convId}')">Send ↑</button>
+      </div>
+    `;
+
+    // Scroll to bottom
+    const msgArea = document.getElementById('chatMessages');
+    msgArea.scrollTop = msgArea.scrollHeight;
+    document.getElementById('chatInput').focus();
+  }
+
+  function renderBubble(msg) {
+    const isSent = msg.senderId === user.id;
+    return `
+      <div class="message-bubble ${isSent ? 'sent' : 'received'}">
+        <div class="bubble-content">${msg.text}</div>
+        <div class="bubble-time">${formatTime(msg.timestamp)}</div>
+      </div>
+    `;
+  }
+
+  function sendMsg(convId) {
+    const input = document.getElementById('chatInput');
+    const text  = input.value.trim();
+    if (!text) return;
+
+    const msg = SSM.sendMessage(convId, text);
+    input.value = '';
+
+    const msgArea = document.getElementById('chatMessages');
+    // Remove empty state if present
+    const empty = msgArea.querySelector('.empty-state');
+    if (empty) empty.remove();
+
+    msgArea.innerHTML += renderBubble(msg);
+    msgArea.scrollTop = msgArea.scrollHeight;
+    renderConvList();
+  }
+
+  function formatTime(ts) {
+    const d = new Date(ts);
+    const now = new Date();
+    const diffDays = Math.floor((now - d) / 86400000);
+    if (diffDays === 0) return d.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' });
+    if (diffDays === 1) return 'Yesterday';
+    return d.toLocaleDateString('en', { month: 'short', day: 'numeric' });
+  }
+
+  // Initial render
+  renderConvList();
+  if (SSM.state.activeConversation) {
+    openConversation(SSM.state.activeConversation);
+  }
+</script>
+</body>
+</html>

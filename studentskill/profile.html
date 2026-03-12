@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Profile — StudentSkill</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+</head>
+<body>
+
+<div id="navbar-container"></div>
+<div id="profileContent"></div>
+<div id="footer-container"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+  renderNavbar('profile');
+  renderFooter();
+
+  const userId = getParam('id') || SSM.state.currentUser?.id;
+  const user   = SSM.getUser(userId);
+  const isOwn  = SSM.state.currentUser?.id === userId;
+
+  if (!user) {
+    document.getElementById('profileContent').innerHTML = `
+      <div class="container section">
+        <div class="empty-state"><div class="empty-icon">😕</div><h3>User Not Found</h3><a href="index.html" class="btn btn-primary mt-2">Go Home</a></div>
+      </div>`;
+  } else {
+    const userServices = SSM.getServicesBySeller(userId);
+    const userReviews  = SSM.orders.filter(o => o.sellerId === userId && o.review);
+    const isStudent    = user.role === 'student';
+
+    document.getElementById('profileContent').innerHTML = `
+      <!-- Profile Header -->
+      <div class="profile-header">
+        <div class="profile-header-inner">
+          <div class="profile-avatar-large">${user.avatar}</div>
+          <div class="profile-header-info">
+            <h1>${user.name}</h1>
+            ${isStudent ? `<p>🎓 ${user.university}</p>` : '<p>Customer</p>'}
+            <div class="profile-meta">
+              ${isStudent ? `<span class="meta-item">⭐ ${user.rating || '—'} rating</span>` : ''}
+              ${isStudent ? `<span class="meta-item">✅ ${user.completedOrders} orders completed</span>` : ''}
+              <span class="meta-item">📅 Member since ${SSM.formatDate(user.joinedDate)}</span>
+            </div>
+            <div style="display:flex;gap:.75rem;margin-top:1rem;flex-wrap:wrap;">
+              ${isOwn ? `<button class="btn btn-outline btn-sm" style="border-color:rgba(255,255,255,.5);color:#fff;" onclick="editProfile()">✏️ Edit Profile</button>` : ''}
+              ${!isOwn && SSM.state.currentUser ? `<button class="btn btn-accent btn-sm" onclick="contactUser('${userId}')">💬 Contact</button>` : ''}
+              ${!isOwn && !SSM.state.currentUser ? `<a href="login.html" class="btn btn-accent btn-sm">💬 Contact</a>` : ''}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats Row -->
+      ${isStudent ? `
+        <div class="profile-stats-row" style="position:relative;z-index:1;">
+          <div class="stat-card">
+            <div class="stat-num">${user.rating || '—'}</div>
+            <div class="stat-label">Average Rating</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num">${user.completedOrders}</div>
+            <div class="stat-label">Completed Orders</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num">${userServices.length}</div>
+            <div class="stat-label">Active Services</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num">${userReviews.length}</div>
+            <div class="stat-label">Reviews</div>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="container section-sm">
+        <div style="display:grid;grid-template-columns:${isStudent ? '280px 1fr' : '1fr'};gap:2rem;align-items:flex-start;flex-wrap:wrap;">
+
+          <!-- Sidebar -->
+          ${isStudent ? `
+            <div>
+              <!-- About -->
+              <div class="card mb-2">
+                <div class="card-body">
+                  <h4 style="margin-bottom:.75rem;">About</h4>
+                  <p style="font-size:.875rem;line-height:1.7;color:var(--text);">${user.bio || 'No bio added yet.'}</p>
+                </div>
+              </div>
+
+              <!-- Skills -->
+              ${user.skills?.length ? `
+                <div class="card mb-2">
+                  <div class="card-body">
+                    <h4 style="margin-bottom:.75rem;">Skills</h4>
+                    <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
+                      ${user.skills.map(s => `<span class="badge badge-progress">${s}</span>`).join('')}
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <!-- Main Column -->
+          <div id="tabContainer">
+            <div class="tabs">
+              ${isStudent ? '<button class="tab-btn active" data-tab="tab-services">Services</button>' : ''}
+              <button class="tab-btn ${!isStudent ? 'active' : ''}" data-tab="tab-reviews">Reviews</button>
+            </div>
+
+            <div id="tab-services" class="tab-content ${isStudent ? 'active' : ''}">
+              ${userServices.length ? `
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1.25rem;">
+                  ${userServices.map(s => renderServiceCard(s)).join('')}
+                </div>
+              ` : `
+                <div class="empty-state">
+                  <div class="empty-icon">📦</div>
+                  <h3>No services listed yet</h3>
+                  ${isOwn ? '<a href="pages/create-service.html" class="btn btn-primary mt-2">+ Create Service</a>' : ''}
+                </div>
+              `}
+            </div>
+
+            <div id="tab-reviews" class="tab-content ${!isStudent ? 'active' : ''}">
+              ${userReviews.length ? userReviews.map(o => {
+                const buyer = SSM.getUser(o.buyerId);
+                return `
+                  <div class="review-item">
+                    <div class="review-header">
+                      <div class="seller-avatar" style="width:36px;height:36px;font-size:.8rem;">${buyer?.avatar || '?'}</div>
+                      <div>
+                        <strong style="font-size:.875rem;">${buyer?.name || 'Customer'}</strong>
+                        <div class="review-stars">${'★'.repeat(o.review.rating)}${'☆'.repeat(5 - o.review.rating)}</div>
+                      </div>
+                      <span class="review-date" style="margin-left:auto;">${SSM.formatDate(o.review.date)}</span>
+                    </div>
+                    <p class="review-text">${o.review.text}</p>
+                  </div>
+                `;
+              }).join('') : `
+                <div class="empty-state">
+                  <div class="empty-icon">⭐</div>
+                  <h3>No reviews yet</h3>
+                  <p>Reviews will appear after completed orders</p>
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    initTabs(document.getElementById('tabContainer'));
+  }
+
+  function editProfile() {
+    Toast.info('Profile editing coming soon!');
+  }
+
+  function contactUser(userId) {
+    window.location.href = `pages/messages.html?user=${userId}`;
+  }
+</script>
+</body>
+</html>

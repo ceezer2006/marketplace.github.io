@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Service — StudentSkill</title>
+  <link rel="stylesheet" href="../assets/css/main.css">
+</head>
+<body>
+
+<div id="navbar-container"></div>
+
+<div class="page-header">
+  <div class="container">
+    <div class="breadcrumb"><a href="../index.html">Home</a> › <a href="../dashboard.html">Dashboard</a> › Create Service</div>
+    <h1>Create a New Service</h1>
+    <p>Fill in the details below to list your service on the marketplace</p>
+  </div>
+</div>
+
+<div class="container section-sm">
+  <div style="display:grid;grid-template-columns:1fr 320px;gap:2rem;align-items:flex-start;">
+
+    <!-- Form -->
+    <div class="card">
+      <div class="card-body" style="padding:2rem;">
+        <form id="createServiceForm" onsubmit="handleCreate(event)">
+
+          <div class="form-group">
+            <label>Service Title *</label>
+            <input type="text" class="form-control" id="title" placeholder="e.g. I will design a professional logo for your brand" maxlength="120">
+            <span class="form-error">Title is required (min 20 characters)</span>
+            <div style="text-align:right;font-size:.77rem;color:var(--text-muted);" id="titleCount">0/120</div>
+          </div>
+
+          <div class="form-group">
+            <label>Category *</label>
+            <select class="form-control" id="category">
+              <option value="">Select a category</option>
+              <option>Graphic Design</option>
+              <option>Web Development</option>
+              <option>Writing</option>
+              <option>Tutoring</option>
+              <option>Video Editing</option>
+              <option>Music</option>
+              <option>Photography</option>
+              <option>Translation</option>
+              <option>Other</option>
+            </select>
+            <span class="form-error">Please select a category</span>
+          </div>
+
+          <div class="form-group">
+            <label>Description *</label>
+            <textarea class="form-control" id="description" rows="8" placeholder="Describe your service in detail. What will you deliver? What's included? Why should customers choose you?"></textarea>
+            <span class="form-error">Description is required (min 50 characters)</span>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+            <div class="form-group">
+              <label>Price (₦) *</label>
+              <input type="number" class="form-control" id="price" placeholder="e.g. 5000" min="100">
+              <span class="form-error">Enter a valid price (min ₦100)</span>
+            </div>
+            <div class="form-group">
+              <label>Delivery Time (days) *</label>
+              <input type="number" class="form-control" id="deliveryDays" placeholder="e.g. 3" min="1" max="30">
+              <span class="form-error">Enter delivery days (1–30)</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Number of Revisions</label>
+            <select class="form-control" id="revisions">
+              <option value="0">No revisions</option>
+              <option value="1">1 revision</option>
+              <option value="2" selected>2 revisions</option>
+              <option value="3">3 revisions</option>
+              <option value="5">5 revisions</option>
+              <option value="999">Unlimited</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Service Emoji / Icon</label>
+            <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem;" id="emojiPicker">
+              <!-- Injected by JS -->
+            </div>
+            <input type="hidden" id="selectedEmoji" value="🛠️">
+          </div>
+
+          <div class="form-group">
+            <label>Tags (comma-separated)</label>
+            <input type="text" class="form-control" id="tags" placeholder="e.g. logo, branding, design, creative">
+          </div>
+
+          <div style="display:flex;gap:1rem;margin-top:1.5rem;">
+            <button type="submit" class="btn btn-primary btn-lg" id="createBtn">🚀 Publish Service</button>
+            <a href="../dashboard.html" class="btn btn-ghost btn-lg">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Preview sidebar -->
+    <div>
+      <h4 style="margin-bottom:.75rem;">Live Preview</h4>
+      <div class="card service-card" id="previewCard">
+        <div class="card-thumb" id="previewEmoji">🛠️</div>
+        <div class="card-body">
+          <span class="badge-category" id="previewCat">Category</span>
+          <div class="seller-info">
+            <div class="seller-avatar" id="previewAvatar">--</div>
+            <span class="seller-name" id="previewName">Your Name</span>
+          </div>
+          <h4 id="previewTitle">Your service title will appear here…</h4>
+          <div class="card-footer">
+            <div class="rating"><span class="star">★</span> New</div>
+            <div class="price" id="previewPrice">₦0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-2" style="padding:1rem;">
+        <h4 style="font-size:.875rem;margin-bottom:.75rem;">💡 Tips for a great listing</h4>
+        <ul style="font-size:.8rem;color:var(--text-muted);display:flex;flex-direction:column;gap:.5rem;list-style:disc;padding-left:1rem;">
+          <li>Use a clear, specific title</li>
+          <li>Write a detailed description (150+ words)</li>
+          <li>Set a competitive price</li>
+          <li>Be realistic with delivery time</li>
+          <li>Add relevant tags for discoverability</li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="footer-container"></div>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/ui.js"></script>
+<script>
+  renderNavbar('dashboard');
+  renderFooter();
+
+  // Auth guard - students only
+  if (!SSM.state.currentUser) {
+    window.location.href = '../login.html';
+  } else if (SSM.state.currentUser.role !== 'student') {
+    Toast.error('Only student sellers can create services');
+    setTimeout(() => window.location.href = '../dashboard.html', 1000);
+  }
+
+  const user = SSM.state.currentUser;
+  document.getElementById('previewAvatar').textContent = user?.avatar || '--';
+  document.getElementById('previewName').textContent   = user?.name || 'Your Name';
+
+  // Emoji picker
+  const emojis = ['🎨', '💻', '✍️', '📚', '🎬', '🎵', '📸', '🌍', '🖼️', '📐', '🛠️', '📊', '🎤', '🖋️', '📝', '🎯', '💡', '🔧', '📱', '🌐'];
+  const picker = document.getElementById('emojiPicker');
+  emojis.forEach(emoji => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.style.cssText = 'font-size:1.5rem;background:none;border:2px solid var(--border);border-radius:8px;padding:.25rem .5rem;cursor:pointer;transition:all .15s;';
+    btn.textContent = emoji;
+    btn.onclick = () => {
+      document.querySelectorAll('#emojiPicker button').forEach(b => b.style.borderColor = 'var(--border)');
+      btn.style.borderColor = 'var(--primary)';
+      document.getElementById('selectedEmoji').value = emoji;
+      document.getElementById('previewEmoji').textContent = emoji;
+    };
+    picker.appendChild(btn);
+  });
+  // Select first
+  picker.firstChild?.click();
+
+  // Live preview updates
+  document.getElementById('title').addEventListener('input', e => {
+    const val = e.target.value;
+    document.getElementById('previewTitle').textContent = val || 'Your service title will appear here…';
+    document.getElementById('titleCount').textContent = `${val.length}/120`;
+  });
+  document.getElementById('category').addEventListener('change', e => {
+    document.getElementById('previewCat').textContent = e.target.value || 'Category';
+  });
+  document.getElementById('price').addEventListener('input', e => {
+    const val = parseFloat(e.target.value) || 0;
+    document.getElementById('previewPrice').textContent = '₦' + val.toLocaleString();
+  });
+
+  function handleCreate(e) {
+    e.preventDefault();
+    Validator.clearAll(e.target);
+
+    const title       = document.getElementById('title').value.trim();
+    const category    = document.getElementById('category').value;
+    const description = document.getElementById('description').value.trim();
+    const price       = parseFloat(document.getElementById('price').value);
+    const deliveryDays= parseInt(document.getElementById('deliveryDays').value);
+    const revisions   = parseInt(document.getElementById('revisions').value);
+    const emoji       = document.getElementById('selectedEmoji').value;
+    const tagsRaw     = document.getElementById('tags').value;
+
+    let valid = true;
+    if (!Validator.minLen(title, 20)) {
+      Validator.showError(document.getElementById('title'), 'Title must be at least 20 characters'); valid = false;
+    }
+    if (!category) {
+      Validator.showError(document.getElementById('category'), 'Please select a category'); valid = false;
+    }
+    if (!Validator.minLen(description, 50)) {
+      Validator.showError(document.getElementById('description'), 'Description must be at least 50 characters'); valid = false;
+    }
+    if (!price || price < 100) {
+      Validator.showError(document.getElementById('price'), 'Enter a valid price (min ₦100)'); valid = false;
+    }
+    if (!deliveryDays || deliveryDays < 1 || deliveryDays > 30) {
+      Validator.showError(document.getElementById('deliveryDays'), 'Delivery days must be between 1 and 30'); valid = false;
+    }
+    if (!valid) return;
+
+    const btn = document.getElementById('createBtn');
+    btn.innerHTML = '<span class="spinner"></span> Publishing…';
+    btn.disabled = true;
+
+    const tags = tagsRaw.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+
+    setTimeout(() => {
+      SSM.createService({ title, category, description, price, deliveryDays, revisions, emoji, tags });
+      Toast.success('🎉 Service published successfully!');
+      setTimeout(() => window.location.href = '../dashboard.html?section=services', 900);
+    }, 700);
+  }
+</script>
+</body>
+</html>

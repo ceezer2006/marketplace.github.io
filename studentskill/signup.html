@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign Up — StudentSkill</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+</head>
+<body>
+
+<div class="auth-page">
+  <div class="auth-card" style="max-width:480px;">
+    <a href="index.html" class="auth-logo">
+      <div class="logo-icon">🎓</div>
+      <span>StudentSkill</span>
+    </a>
+
+    <h2>Create your account</h2>
+    <p class="subtitle">Join thousands of students and customers</p>
+
+    <div id="signupAlert"></div>
+
+    <!-- Role Selector -->
+    <div class="role-selector" id="roleSelector">
+      <div class="role-option selected" data-role="customer" onclick="selectRole('customer')">
+        <div class="role-icon">👤</div>
+        <div class="role-label">Customer</div>
+        <div class="role-desc">Hire students for services</div>
+      </div>
+      <div class="role-option" data-role="student" onclick="selectRole('student')">
+        <div class="role-icon">🎓</div>
+        <div class="role-label">Student Seller</div>
+        <div class="role-desc">Offer your skills & earn</div>
+      </div>
+    </div>
+
+    <form id="signupForm" onsubmit="handleSignup(event)">
+      <div class="form-group">
+        <label>Full Name *</label>
+        <input type="text" class="form-control" id="fullname" placeholder="Your full name" required>
+        <span class="form-error">Please enter your full name (min 3 chars)</span>
+      </div>
+
+      <div class="form-group">
+        <label>Email Address *</label>
+        <input type="email" class="form-control" id="email" placeholder="you@example.com" required>
+        <span class="form-error">Enter a valid email address</span>
+      </div>
+
+      <div class="form-group" id="universityGroup">
+        <label>University / Institution *</label>
+        <input type="text" class="form-control" id="university" placeholder="e.g. University of Lagos">
+        <span class="form-error">Please enter your university</span>
+      </div>
+
+      <div class="form-group">
+        <label>Password *</label>
+        <input type="password" class="form-control" id="password" placeholder="At least 6 characters" required>
+        <span class="form-error">Password must be at least 6 characters</span>
+      </div>
+
+      <div class="form-group">
+        <label>Confirm Password *</label>
+        <input type="password" class="form-control" id="confirmPassword" placeholder="Repeat your password" required>
+        <span class="form-error">Passwords do not match</span>
+      </div>
+
+      <div style="display:flex;align-items:flex-start;gap:.75rem;margin-bottom:1.25rem;font-size:.82rem;color:var(--text-muted);">
+        <input type="checkbox" id="terms" style="accent-color:var(--primary);margin-top:.15rem;flex-shrink:0;">
+        <label for="terms">I agree to the <a href="#" class="text-primary">Terms of Service</a> and <a href="#" class="text-primary">Privacy Policy</a></label>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full btn-lg" id="signupBtn">Create Account</button>
+    </form>
+
+    <p class="auth-footer">Already have an account? <a href="login.html">Log in</a></p>
+  </div>
+</div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+  // Redirect if already logged in
+  if (SSM.state.currentUser) window.location.href = 'dashboard.html';
+
+  let selectedRole = 'customer';
+
+  // Pre-select from URL
+  const urlRole = getParam('role');
+  if (urlRole === 'student') selectRole('student');
+
+  function selectRole(role) {
+    selectedRole = role;
+    document.querySelectorAll('.role-option').forEach(el => {
+      el.classList.toggle('selected', el.dataset.role === role);
+    });
+    // Show/hide university field
+    document.getElementById('universityGroup').style.display = role === 'student' ? 'block' : 'none';
+  }
+
+  // Hide university field for customer by default
+  if (selectedRole === 'customer') {
+    document.getElementById('universityGroup').style.display = 'none';
+  }
+
+  function handleSignup(e) {
+    e.preventDefault();
+    document.getElementById('signupAlert').innerHTML = '';
+    Validator.clearAll(document.getElementById('signupForm'));
+
+    const name      = document.getElementById('fullname').value.trim();
+    const email     = document.getElementById('email').value.trim();
+    const university= document.getElementById('university').value.trim();
+    const password  = document.getElementById('password').value;
+    const confirm   = document.getElementById('confirmPassword').value;
+    const terms     = document.getElementById('terms').checked;
+
+    let valid = true;
+    if (!Validator.minLen(name, 3)) {
+      Validator.showError(document.getElementById('fullname'), 'Full name must be at least 3 characters');
+      valid = false;
+    }
+    if (!Validator.email(email)) {
+      Validator.showError(document.getElementById('email'), 'Enter a valid email address');
+      valid = false;
+    }
+    if (selectedRole === 'student' && !university) {
+      Validator.showError(document.getElementById('university'), 'Please enter your university');
+      valid = false;
+    }
+    if (!Validator.minLen(password, 6)) {
+      Validator.showError(document.getElementById('password'), 'Password must be at least 6 characters');
+      valid = false;
+    }
+    if (password !== confirm) {
+      Validator.showError(document.getElementById('confirmPassword'), 'Passwords do not match');
+      valid = false;
+    }
+    if (!terms) {
+      document.getElementById('signupAlert').innerHTML = '<div class="alert alert-error">Please accept the Terms of Service</div>';
+      valid = false;
+    }
+    if (!valid) return;
+
+    const btn = document.getElementById('signupBtn');
+    btn.innerHTML = '<span class="spinner"></span> Creating account…';
+    btn.disabled = true;
+
+    setTimeout(() => {
+      const result = SSM.signup({ name, email, password, university, role: selectedRole });
+      if (result.success) {
+        Toast.success('Account created! Welcome to StudentSkill 🎉');
+        setTimeout(() => window.location.href = 'dashboard.html', 900);
+      } else {
+        document.getElementById('signupAlert').innerHTML = `<div class="alert alert-error">${result.error}</div>`;
+        btn.innerHTML = 'Create Account';
+        btn.disabled = false;
+      }
+    }, 700);
+  }
+</script>
+</body>
+</html>

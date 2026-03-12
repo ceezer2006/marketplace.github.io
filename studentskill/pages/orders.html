@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orders — StudentSkill</title>
+  <link rel="stylesheet" href="../assets/css/main.css">
+</head>
+<body>
+
+<div id="navbar-container"></div>
+
+<div class="page-header">
+  <div class="container">
+    <div class="breadcrumb"><a href="../index.html">Home</a> › <a href="../dashboard.html">Dashboard</a> › Orders</div>
+    <h1 id="pageTitle">My Orders</h1>
+    <p id="pageSubtitle">Track and manage your orders</p>
+  </div>
+</div>
+
+<div class="container section-sm">
+  <!-- Tabs -->
+  <div id="ordersContainer">
+    <div class="tabs" style="margin-bottom:1.5rem;">
+      <button class="tab-btn active" data-tab="all" onclick="filterOrders('all')">All</button>
+      <button class="tab-btn" data-tab="pending" onclick="filterOrders('pending')">Pending</button>
+      <button class="tab-btn" data-tab="in_progress" onclick="filterOrders('in_progress')">In Progress</button>
+      <button class="tab-btn" data-tab="delivered" onclick="filterOrders('delivered')">Delivered</button>
+      <button class="tab-btn" data-tab="completed" onclick="filterOrders('completed')">Completed</button>
+    </div>
+
+    <div id="ordersTable"></div>
+  </div>
+</div>
+
+<!-- Review Modal -->
+<div class="modal-overlay" id="reviewModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>⭐ Leave a Review</h3>
+      <button class="modal-close" onclick="Modal.close('reviewModal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Your Rating</label>
+      <div class="star-rating" id="reviewStars">
+        <span class="star" data-val="1">★</span>
+        <span class="star" data-val="2">★</span>
+        <span class="star" data-val="3">★</span>
+        <span class="star" data-val="4">★</span>
+        <span class="star" data-val="5">★</span>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Your Review</label>
+      <textarea class="form-control" id="reviewText" rows="4" placeholder="Describe your experience…"></textarea>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="submitReview()">Submit Review</button>
+  </div>
+</div>
+
+<div id="footer-container"></div>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/ui.js"></script>
+<script>
+  renderNavbar('dashboard');
+  renderFooter();
+
+  if (!SSM.state.currentUser) window.location.href = '../login.html';
+
+  const user = SSM.state.currentUser;
+  const isStudent = user.role === 'student';
+  let reviewOrderId = null, reviewRating = 0;
+
+  document.getElementById('pageTitle').textContent = isStudent ? 'Orders Received' : 'My Orders';
+  document.getElementById('pageSubtitle').textContent = isStudent ? 'Manage orders from your customers' : 'Track your placed orders';
+
+  initStarRating(document.getElementById('reviewStars'), v => reviewRating = v);
+
+  function getOrders() {
+    return isStudent
+      ? SSM.orders.filter(o => o.sellerId === user.id)
+      : SSM.orders.filter(o => o.buyerId === user.id);
+  }
+
+  function filterOrders(status) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === status));
+    const orders = status === 'all' ? getOrders() : getOrders().filter(o => o.status === status);
+    renderTable(orders);
+  }
+
+  function renderTable(orders) {
+    const container = document.getElementById('ordersTable');
+    if (!orders.length) {
+      container.innerHTML = `<div class="empty-state"><div class="empty-icon">📦</div><h3>No orders found</h3><p>Orders in this status will appear here</p></div>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="dashboard-section" style="overflow-x:auto;">
+        <table class="data-table" style="min-width:600px;">
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Service</th>
+              <th>${isStudent ? 'Customer' : 'Seller'}</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${[...orders].reverse().map(o => {
+              const svc    = SSM.getService(o.serviceId);
+              const other  = isStudent ? SSM.getUser(o.buyerId) : SSM.getUser(o.sellerId);
+
+              return `<tr>
+                <td style="font-family:var(--font-mono);font-size:.77rem;color:var(--text-muted);">#${o.id.slice(-6)}</td>
+                <td>
+                  <a href="../service.html?id=${svc?.id}" class="text-primary fw-600">${svc?.title?.slice(0,30) || '—'}…</a>
+                  <div style="font-size:.77rem;color:var(--text-muted);">${svc?.category || ''}</div>
+                </td>
+                <td>
+                  <a href="../profile.html?id=${other?.id}" style="display:flex;align-items:center;gap:.5rem;">
+                    <div class="seller-avatar" style="width:28px;height:28px;font-size:.65rem;">${other?.avatar || '?'}</div>
+                    <span style="font-size:.875rem;">${other?.name || '—'}</span>
+                  </a>
+                </td>
+                <td style="font-weight:700;color:var(--primary);">${SSM.formatCurrency(o.amount)}</td>
+                <td>${SSM.getStatusBadge(o.status)}</td>
+                <td style="font-size:.8rem;">${SSM.formatDate(o.createdAt)}</td>
+                <td>
+                  <div style="display:flex;gap:.4rem;flex-wrap:wrap;">
+                    ${isStudent && o.status === 'pending'     ? `<button class="btn btn-primary btn-sm" onclick="updateStatus('${o.id}','in_progress')">Start</button>` : ''}
+                    ${isStudent && o.status === 'in_progress' ? `<button class="btn btn-accent btn-sm"  onclick="updateStatus('${o.id}','delivered')">Deliver</button>` : ''}
+                    ${!isStudent && o.status === 'delivered'  ? `<button class="btn btn-primary btn-sm" onclick="updateStatus('${o.id}','completed')">Approve</button>` : ''}
+                    ${!isStudent && o.status === 'delivered' && !o.review ? `<button class="btn btn-outline btn-sm" onclick="openReview('${o.id}')">Review</button>` : ''}
+                    ${o.review ? `<span class="badge badge-completed">Reviewed</span>` : ''}
+                    <button class="btn btn-ghost btn-sm" onclick="window.location.href='messages.html?user=${other?.id}'">💬</button>
+                  </div>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function updateStatus(id, status) {
+    SSM.updateOrderStatus(id, status);
+    Toast.success(`Order marked as ${status.replace('_',' ')}`);
+    filterOrders('all');
+  }
+
+  function openReview(orderId) {
+    reviewOrderId = orderId;
+    reviewRating  = 0;
+    document.getElementById('reviewText').value = '';
+    document.querySelectorAll('#reviewStars .star').forEach(s => s.classList.remove('filled'));
+    Modal.open('reviewModal');
+  }
+
+  function submitReview() {
+    if (!reviewRating) { Toast.error('Please select a rating'); return; }
+    const text = document.getElementById('reviewText').value.trim();
+    if (!text)  { Toast.error('Please write a review'); return; }
+    SSM.submitReview(reviewOrderId, reviewRating, text);
+    Modal.close('reviewModal');
+    Toast.success('Review submitted!');
+    filterOrders('all');
+  }
+
+  // Initial render
+  filterOrders('all');
+</script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudentSkill Marketplace — Find Affordable Student Services</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+  <style>
+    .how-bg { background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%); }
+    .testimonials-bg { background: var(--bg); }
+    .featured-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.25rem; }
+  </style>
+</head>
+<body>
+
+<!-- Navbar -->
+<div id="navbar-container"></div>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-inner">
+    <h1>Find Talented <span>Student Services</span><br>At Student Prices</h1>
+    <p>Connect with skilled university students offering affordable design, development, writing, tutoring, and more.</p>
+
+    <div class="hero-search">
+      <input type="text" id="heroSearch" placeholder="What service are you looking for?">
+      <button onclick="heroSearch()">🔍 Search</button>
+    </div>
+
+    <div class="hero-tags">
+      <span onclick="goToCat('Graphic Design')">🎨 Graphic Design</span>
+      <span onclick="goToCat('Web Development')">💻 Web Dev</span>
+      <span onclick="goToCat('Tutoring')">📚 Tutoring</span>
+      <span onclick="goToCat('Writing')">✍️ Writing</span>
+      <span onclick="goToCat('Video Editing')">🎬 Video Editing</span>
+    </div>
+
+    <div class="hero-stats">
+      <div class="stat"><div class="num">500+</div><div class="label">Student Sellers</div></div>
+      <div class="stat"><div class="num">2,400+</div><div class="label">Services Listed</div></div>
+      <div class="stat"><div class="num">8,000+</div><div class="label">Orders Completed</div></div>
+      <div class="stat"><div class="num">4.8★</div><div class="label">Avg. Rating</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Categories -->
+<section class="section" style="background:#fff;">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2>Popular Categories</h2>
+        <p>Browse services by category</p>
+      </div>
+      <a href="browse.html" class="btn btn-outline btn-sm">View All →</a>
+    </div>
+    <div class="categories-grid" id="categoriesGrid"></div>
+  </div>
+</section>
+
+<!-- Featured Services -->
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2>Featured Services</h2>
+        <p>Top-rated student services for you</p>
+      </div>
+      <a href="browse.html" class="btn btn-outline btn-sm">See All Services →</a>
+    </div>
+    <div class="featured-grid" id="featuredGrid"></div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section class="section how-bg">
+  <div class="container">
+    <div class="text-center mb-3">
+      <h2>How StudentSkill Works</h2>
+      <p>Getting work done has never been easier</p>
+    </div>
+    <div class="steps-grid">
+      <div class="step-card card">
+        <div class="step-num">1</div>
+        <div class="step-icon">🔍</div>
+        <h3>Browse Services</h3>
+        <p>Search through hundreds of student-offered services. Filter by category, price, and rating to find the perfect match.</p>
+      </div>
+      <div class="step-card card">
+        <div class="step-num">2</div>
+        <div class="step-icon">🤝</div>
+        <h3>Hire a Student</h3>
+        <p>Review the student's profile, portfolio and reviews. Click "Hire Now" and provide your requirements to get started.</p>
+      </div>
+      <div class="step-card card">
+        <div class="step-num">3</div>
+        <div class="step-icon">✅</div>
+        <h3>Get Work Done</h3>
+        <p>Track your order status, communicate via messages, and receive your completed work. Leave a review when done.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Testimonials -->
+<section class="section testimonials-bg">
+  <div class="container">
+    <div class="text-center mb-3">
+      <h2>What Our Users Say</h2>
+      <p>Join thousands of satisfied customers</p>
+    </div>
+    <div class="testimonials-grid">
+      <div class="testimonial-card">
+        <div class="review-stars">★★★★★</div>
+        <p class="quote mt-1">"I got a professional logo designed for my catering business at a fraction of what agencies charge. The student was incredibly talented and delivered ahead of schedule!"</p>
+        <div class="author mt-2">
+          <div class="author-avatar">MJ</div>
+          <div>
+            <div class="author-name">Mrs. Josephine M.</div>
+            <div class="author-role">Small Business Owner, Abuja</div>
+          </div>
+        </div>
+      </div>
+      <div class="testimonial-card">
+        <div class="review-stars">★★★★★</div>
+        <p class="quote mt-1">"The math tutoring sessions were a lifesaver before my exams! Very patient, explains concepts clearly, and always available for follow-up questions."</p>
+        <div class="author mt-2">
+          <div class="author-avatar">AK</div>
+          <div>
+            <div class="author-name">Adesola K.</div>
+            <div class="author-role">University Student, Lagos</div>
+          </div>
+        </div>
+      </div>
+      <div class="testimonial-card">
+        <div class="review-stars">★★★★⭐</div>
+        <p class="quote mt-1">"My assignment was typed and formatted beautifully in just one day. The quality was better than I expected. Highly recommend for anyone needing quick academic work."</p>
+        <div class="author mt-2">
+          <div class="author-avatar">OB</div>
+          <div>
+            <div class="author-name">Olamide B.</div>
+            <div class="author-role">Postgraduate Student, Ibadan</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="section">
+  <div class="container">
+    <div class="cta-banner">
+      <h2>Are You a Student with Skills?</h2>
+      <p>Turn your talents into income. Create a free profile, list your services, and start earning today.</p>
+      <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;">
+        <a href="signup.html?role=student" class="btn btn-accent btn-lg">🎓 Become a Seller</a>
+        <a href="browse.html" class="btn btn-outline btn-lg" style="border-color:rgba(255,255,255,.5);color:#fff;">Browse Services</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<div id="footer-container"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+  // Render navbar and footer
+  renderNavbar('home');
+  renderFooter();
+
+  // Categories
+  const catGrid = document.getElementById('categoriesGrid');
+  SSM.categories.forEach(cat => {
+    catGrid.innerHTML += `
+      <div class="category-card" onclick="goToCat('${cat.name}')">
+        <div class="cat-icon">${cat.icon}</div>
+        <div class="cat-name">${cat.name}</div>
+        <div class="cat-count">${cat.count} services</div>
+      </div>
+    `;
+  });
+
+  // Featured services (all)
+  const featGrid = document.getElementById('featuredGrid');
+  SSM.services.slice(0, 8).forEach(svc => {
+    featGrid.innerHTML += renderServiceCard(svc);
+  });
+
+  // Hero search
+  function heroSearch() {
+    const q = document.getElementById('heroSearch').value.trim();
+    if (q) window.location.href = `browse.html?q=${encodeURIComponent(q)}`;
+  }
+  document.getElementById('heroSearch').addEventListener('keydown', e => {
+    if (e.key === 'Enter') heroSearch();
+  });
+
+  function goToCat(cat) {
+    window.location.href = `browse.html?cat=${encodeURIComponent(cat)}`;
+  }
+</script>
+</body>
+</html>

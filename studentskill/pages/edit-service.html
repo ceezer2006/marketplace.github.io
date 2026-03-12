@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit Service — StudentSkill</title>
+  <link rel="stylesheet" href="../assets/css/main.css">
+</head>
+<body>
+
+<div id="navbar-container"></div>
+
+<div class="page-header">
+  <div class="container">
+    <div class="breadcrumb"><a href="../index.html">Home</a> › <a href="../dashboard.html">Dashboard</a> › Edit Service</div>
+    <h1>Edit Service</h1>
+    <p>Update your service details</p>
+  </div>
+</div>
+
+<div class="container section-sm">
+  <div id="formContainer"></div>
+</div>
+
+<div id="footer-container"></div>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/ui.js"></script>
+<script>
+  renderNavbar('dashboard');
+  renderFooter();
+
+  if (!SSM.state.currentUser) window.location.href = '../login.html';
+
+  const serviceId = getParam('id');
+  const service   = SSM.getService(serviceId);
+
+  if (!service || service.sellerId !== SSM.state.currentUser?.id) {
+    document.getElementById('formContainer').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🚫</div>
+        <h3>Service Not Found</h3>
+        <p>You don't have permission to edit this service</p>
+        <a href="../dashboard.html" class="btn btn-primary mt-2">Back to Dashboard</a>
+      </div>`;
+  } else {
+    const categories = ['Graphic Design', 'Web Development', 'Writing', 'Tutoring', 'Video Editing', 'Music', 'Photography', 'Translation', 'Other'];
+
+    document.getElementById('formContainer').innerHTML = `
+      <div class="card" style="max-width:700px;margin:0 auto;">
+        <div class="card-body" style="padding:2rem;">
+          <form id="editForm" onsubmit="handleEdit(event)">
+
+            <div class="form-group">
+              <label>Service Title *</label>
+              <input type="text" class="form-control" id="title" value="${service.title}" maxlength="120">
+              <span class="form-error">Title is required (min 20 chars)</span>
+            </div>
+
+            <div class="form-group">
+              <label>Category *</label>
+              <select class="form-control" id="category">
+                ${categories.map(c => `<option ${c === service.category ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Description *</label>
+              <textarea class="form-control" id="description" rows="8">${service.description}</textarea>
+              <span class="form-error">Description is required (min 50 chars)</span>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+              <div class="form-group">
+                <label>Price (₦) *</label>
+                <input type="number" class="form-control" id="price" value="${service.price}" min="100">
+                <span class="form-error">Enter a valid price</span>
+              </div>
+              <div class="form-group">
+                <label>Delivery Days *</label>
+                <input type="number" class="form-control" id="deliveryDays" value="${service.deliveryDays}" min="1" max="30">
+                <span class="form-error">Enter delivery days (1–30)</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Revisions</label>
+              <select class="form-control" id="revisions">
+                ${[0,1,2,3,5,999].map(v => `<option value="${v}" ${v === service.revisions ? 'selected' : ''}>${v === 999 ? 'Unlimited' : v + ' revision' + (v !== 1 ? 's' : '')}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Tags (comma-separated)</label>
+              <input type="text" class="form-control" id="tags" value="${service.tags.join(', ')}">
+            </div>
+
+            <div style="display:flex;gap:1rem;margin-top:1.5rem;">
+              <button type="submit" class="btn btn-primary btn-lg" id="saveBtn">💾 Save Changes</button>
+              <a href="../dashboard.html?section=services" class="btn btn-ghost btn-lg">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  function handleEdit(e) {
+    e.preventDefault();
+    Validator.clearAll(e.target);
+
+    const title       = document.getElementById('title').value.trim();
+    const category    = document.getElementById('category').value;
+    const description = document.getElementById('description').value.trim();
+    const price       = parseFloat(document.getElementById('price').value);
+    const deliveryDays= parseInt(document.getElementById('deliveryDays').value);
+    const revisions   = parseInt(document.getElementById('revisions').value);
+    const tagsRaw     = document.getElementById('tags').value;
+
+    let valid = true;
+    if (!Validator.minLen(title, 20)) { Validator.showError(document.getElementById('title'), 'Title needs at least 20 characters'); valid = false; }
+    if (!Validator.minLen(description, 50)) { Validator.showError(document.getElementById('description'), 'Description needs at least 50 characters'); valid = false; }
+    if (!price || price < 100) { Validator.showError(document.getElementById('price'), 'Enter a valid price'); valid = false; }
+    if (!deliveryDays || deliveryDays < 1) { Validator.showError(document.getElementById('deliveryDays'), 'Enter valid delivery days'); valid = false; }
+    if (!valid) return;
+
+    const tags = tagsRaw.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+    const btn  = document.getElementById('saveBtn');
+    btn.innerHTML = '<span class="spinner"></span> Saving…';
+    btn.disabled = true;
+
+    setTimeout(() => {
+      SSM.updateService(serviceId, { title, category, description, price, deliveryDays, revisions, tags });
+      Toast.success('Service updated successfully!');
+      setTimeout(() => window.location.href = '../dashboard.html?section=services', 800);
+    }, 600);
+  }
+</script>
+</body>
+</html>

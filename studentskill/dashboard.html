@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — StudentSkill</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+  <style>
+    body { background: var(--bg); }
+    .mobile-dash-nav {
+      display: none; background:#fff; border-bottom:1px solid var(--border);
+      padding:.75rem 1rem; gap:.5rem; flex-wrap:wrap;
+    }
+    @media (max-width:1024px) { .mobile-dash-nav { display:flex; } }
+  </style>
+</head>
+<body>
+
+<div id="navbar-container"></div>
+
+<!-- Mobile nav -->
+<div class="mobile-dash-nav" id="mobileDashNav"></div>
+
+<div class="dashboard-layout">
+  <!-- Sidebar -->
+  <aside class="dashboard-sidebar" id="dashSidebar"></aside>
+
+  <!-- Main -->
+  <main class="dashboard-main" id="dashMain">
+    <div class="empty-state"><div class="spinner"></div></div>
+  </main>
+</div>
+
+<div id="footer-container"></div>
+
+<!-- Review Modal -->
+<div class="modal-overlay" id="reviewModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>⭐ Leave a Review</h3>
+      <button class="modal-close" onclick="Modal.close('reviewModal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Your Rating</label>
+      <div class="star-rating" id="reviewStarsModal">
+        <span class="star" data-val="1">★</span>
+        <span class="star" data-val="2">★</span>
+        <span class="star" data-val="3">★</span>
+        <span class="star" data-val="4">★</span>
+        <span class="star" data-val="5">★</span>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Your Review</label>
+      <textarea class="form-control" id="reviewTextModal" rows="4" placeholder="Share your experience…"></textarea>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="submitReview()">Submit Review</button>
+  </div>
+</div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+  renderNavbar('dashboard');
+  renderFooter();
+
+  if (!SSM.state.currentUser) {
+    window.location.href = 'login.html';
+  }
+
+  const user = SSM.state.currentUser;
+  const isStudent = user?.role === 'student';
+  let activeSection = getParam('section') || 'overview';
+  let reviewOrderId = null;
+  let reviewRating  = 0;
+
+  // Build sidebar links
+  const studentLinks = [
+    { id: 'overview',    icon: '📊', label: 'Overview' },
+    { id: 'services',    icon: '🛍️', label: 'My Services' },
+    { id: 'orders',      icon: '📦', label: 'Orders Received' },
+    { id: 'messages',    icon: '💬', label: 'Messages', href: 'pages/messages.html' },
+    { id: 'earnings',    icon: '💰', label: 'Earnings' },
+    { id: 'profile',     icon: '👤', label: 'My Profile', href: `profile.html?id=${user?.id}` },
+  ];
+  const customerLinks = [
+    { id: 'overview',    icon: '📊', label: 'Overview' },
+    { id: 'my-orders',   icon: '📦', label: 'My Orders' },
+    { id: 'messages',    icon: '💬', label: 'Messages', href: 'pages/messages.html' },
+    { id: 'reviews',     icon: '⭐', label: 'My Reviews' },
+    { id: 'profile',     icon: '👤', label: 'My Profile', href: `profile.html?id=${user?.id}` },
+  ];
+  const links = isStudent ? studentLinks : customerLinks;
+
+  // Render sidebar
+  document.getElementById('dashSidebar').innerHTML = `
+    <div style="display:flex;align-items:center;gap:.75rem;padding:1rem .5rem 1.5rem;">
+      <div class="user-avatar" style="width:44px;height:44px;font-size:1rem;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;">${user.avatar}</div>
+      <div>
+        <div style="font-weight:600;font-size:.875rem;">${user.name}</div>
+        <div style="font-size:.77rem;color:var(--text-muted);">${user.role === 'student' ? '🎓 Student Seller' : '👤 Customer'}</div>
+      </div>
+    </div>
+    ${links.map(l => `
+      <a class="sidebar-link ${activeSection === l.id ? 'active' : ''}" 
+         ${l.href ? `href="${l.href}"` : `onclick="showSection('${l.id}')"`}>
+        <span class="icon">${l.icon}</span>${l.label}
+      </a>
+    `).join('')}
+    ${isStudent ? `<div style="margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid var(--border);"><a href="pages/create-service.html" class="btn btn-primary btn-full btn-sm">+ New Service</a></div>` : ''}
+  `;
+
+  // Mobile nav
+  document.getElementById('mobileDashNav').innerHTML = links.map(l => `
+    <button class="btn btn-sm ${activeSection === l.id ? 'btn-primary' : 'btn-ghost'}" 
+            onclick="${l.href ? `window.location.href='${l.href}'` : `showSection('${l.id}')`}">${l.icon} ${l.label}</button>
+  `).join('');
+
+  // Init review stars
+  initStarRating(document.getElementById('reviewStarsModal'), v => reviewRating = v);
+
+  function showSection(id) {
+    activeSection = id;
+    // Update active states
+    document.querySelectorAll('.sidebar-link').forEach(el => {
+      el.classList.toggle('active', el.textContent.trim().toLowerCase().includes(id.toLowerCase().replace('-', ' ')));
+    });
+    document.querySelectorAll('.mobile-dash-nav .btn').forEach((btn, i) => {
+      btn.classList.toggle('btn-primary', links[i]?.id === id);
+      btn.classList.toggle('btn-ghost', links[i]?.id !== id);
+    });
+    renderSection(id);
+  }
+
+  function renderSection(id) {
+    const main = document.getElementById('dashMain');
+
+    if (id === 'overview') {
+      if (isStudent) renderStudentOverview(main);
+      else renderCustomerOverview(main);
+    } else if (id === 'services') {
+      renderMyServices(main);
+    } else if (id === 'orders') {
+      renderOrdersReceived(main);
+    } else if (id === 'my-orders') {
+      renderMyOrders(main);
+    } else if (id === 'earnings') {
+      renderEarnings(main);
+    } else if (id === 'reviews') {
+      renderReviews(main);
+    }
+  }
+
+  function renderStudentOverview(main) {
+    const myServices = SSM.getServicesBySeller(user.id);
+    const myOrders   = SSM.orders.filter(o => o.sellerId === user.id);
+    const completed  = myOrders.filter(o => o.status === 'completed');
+    const earnings   = completed.reduce((a, b) => a + b.amount, 0);
+
+    main.innerHTML = `
+      <h2>Welcome back, ${user.name.split(' ')[0]}! 👋</h2>
+      <div class="stats-row">
+        <div class="stat-widget">
+          <div class="widget-icon">🛍️</div>
+          <div class="widget-num">${myServices.length}</div>
+          <div class="widget-label">Active Services</div>
+        </div>
+        <div class="stat-widget">
+          <div class="widget-icon">📦</div>
+          <div class="widget-num">${myOrders.length}</div>
+          <div class="widget-label">Total Orders</div>
+        </div>
+        <div class="stat-widget">
+          <div class="widget-icon">💰</div>
+          <div class="widget-num">${SSM.formatCurrency(earnings)}</div>
+          <div class="widget-label">Total Earned</div>
+        </div>
+        <div class="stat-widget">
+          <div class="widget-icon">⭐</div>
+          <div class="widget-num">${user.rating || '—'}</div>
+          <div class="widget-label">Avg. Rating</div>
+        </div>
+      </div>
+
+      <!-- Recent orders -->
+      <div class="dashboard-section">
+        <h3>Recent Orders</h3>
+        ${myOrders.length ? `
+          <table class="data-table">
+            <thead><tr><th>Service</th><th>Customer</th><th>Amount</th><th>Status</th><th>Date</th><th></th></tr></thead>
+            <tbody>
+              ${myOrders.slice(-5).reverse().map(o => {
+                const svc = SSM.getService(o.serviceId);
+                const buyer = SSM.getUser(o.buyerId);
+                return `<tr>
+                  <td><strong>${svc?.title?.slice(0,30) || '—'}…</strong></td>
+                  <td>${buyer?.name || '—'}</td>
+                  <td style="font-weight:600;color:var(--primary);">${SSM.formatCurrency(o.amount)}</td>
+                  <td>${SSM.getStatusBadge(o.status)}</td>
+                  <td>${SSM.formatDate(o.createdAt)}</td>
+                  <td>
+                    ${o.status === 'in_progress' ? `<button class="btn btn-accent btn-sm" onclick="updateStatus('${o.id}','delivered')">Mark Delivered</button>` : ''}
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        ` : '<p class="text-muted text-small">No orders yet. Share your services to get started.</p>'}
+      </div>
+
+      <!-- My services quick list -->
+      <div class="dashboard-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h3>My Services</h3>
+          <a href="pages/create-service.html" class="btn btn-primary btn-sm">+ New Service</a>
+        </div>
+        ${myServices.length ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem;">
+            ${myServices.map(s => renderServiceCard(s)).join('')}
+          </div>
+        ` : `<p class="text-muted text-small">No services listed yet. <a href="pages/create-service.html" class="text-primary">Create your first service →</a></p>`}
+      </div>
+    `;
+  }
+
+  function renderCustomerOverview(main) {
+    const myOrders = SSM.orders.filter(o => o.buyerId === user.id);
+    const completed = myOrders.filter(o => o.status === 'completed');
+    const spent = myOrders.reduce((a, b) => a + b.amount, 0);
+
+    main.innerHTML = `
+      <h2>Welcome back, ${user.name.split(' ')[0]}! 👋</h2>
+      <div class="stats-row">
+        <div class="stat-widget">
+          <div class="widget-icon">📦</div>
+          <div class="widget-num">${myOrders.length}</div>
+          <div class="widget-label">Orders Placed</div>
+        </div>
+        <div class="stat-widget">
+          <div class="widget-icon">✅</div>
+          <div class="widget-num">${completed.length}</div>
+          <div class="widget-label">Completed</div>
+        </div>
+        <div class="stat-widget">
+          <div class="widget-icon">💳</div>
+          <div class="widget-num">${SSM.formatCurrency(spent)}</div>
+          <div class="widget-label">Total Spent</div>
+        </div>
+        <div class="stat-widget">
+          <div class="widget-icon">⭐</div>
+          <div class="widget-num">${myOrders.filter(o => o.review).length}</div>
+          <div class="widget-label">Reviews Given</div>
+        </div>
+      </div>
+
+      <div class="dashboard-section">
+        <h3>My Orders</h3>
+        ${myOrders.length ? `
+          <table class="data-table">
+            <thead><tr><th>Service</th><th>Seller</th><th>Amount</th><th>Status</th><th>Date</th><th></th></tr></thead>
+            <tbody>
+              ${myOrders.reverse().map(o => {
+                const svc = SSM.getService(o.serviceId);
+                const seller = SSM.getUser(o.sellerId);
+                return `<tr>
+                  <td><strong>${svc?.title?.slice(0,30) || '—'}…</strong></td>
+                  <td>${seller?.name || '—'}</td>
+                  <td style="font-weight:600;color:var(--primary);">${SSM.formatCurrency(o.amount)}</td>
+                  <td>${SSM.getStatusBadge(o.status)}</td>
+                  <td>${SSM.formatDate(o.createdAt)}</td>
+                  <td>
+                    ${o.status === 'delivered' && !o.review ? `<button class="btn btn-accent btn-sm" onclick="openReview('${o.id}')">Review</button>` : ''}
+                    ${o.status === 'delivered' ? `<button class="btn btn-primary btn-sm" onclick="updateStatus('${o.id}','completed')">Approve</button>` : ''}
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        ` : `<p class="text-muted text-small">You haven't placed any orders yet. <a href="browse.html" class="text-primary">Browse services →</a></p>`}
+      </div>
+    `;
+  }
+
+  function renderMyServices(main) {
+    const services = SSM.getServicesBySeller(user.id);
+    main.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+        <h2>My Services</h2>
+        <a href="pages/create-service.html" class="btn btn-primary">+ New Service</a>
+      </div>
+      ${services.length ? `
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1.25rem;">
+          ${services.map(s => `
+            <div class="card service-card">
+              <div class="card-thumb" onclick="window.location.href='service.html?id=${s.id}'">${s.emoji}</div>
+              <div class="card-body">
+                <span class="badge-category">${s.category}</span>
+                <h4 onclick="window.location.href='service.html?id=${s.id}'">${s.title}</h4>
+                <div class="card-footer">
+                  <div class="rating"><span class="star">★</span> ${s.rating || '—'} (${s.reviews})</div>
+                  <div class="price">${SSM.formatCurrency(s.price)}</div>
+                </div>
+                <div style="display:flex;gap:.5rem;margin-top:.75rem;">
+                  <a href="pages/edit-service.html?id=${s.id}" class="btn btn-outline btn-sm" style="flex:1">✏️ Edit</a>
+                  <button class="btn btn-danger btn-sm" onclick="deleteService('${s.id}')">🗑️</button>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : `
+        <div class="empty-state">
+          <div class="empty-icon">📦</div>
+          <h3>No Services Yet</h3>
+          <p>Create your first service to start earning</p>
+          <a href="pages/create-service.html" class="btn btn-primary mt-2">+ Create Service</a>
+        </div>
+      `}
+    `;
+  }
+
+  function renderOrdersReceived(main) {
+    const orders = SSM.orders.filter(o => o.sellerId === user.id);
+    main.innerHTML = `
+      <h2>Orders Received</h2>
+      ${orders.length ? `
+        <div class="dashboard-section">
+          <table class="data-table">
+            <thead><tr><th>Order ID</th><th>Service</th><th>Customer</th><th>Amount</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+            <tbody>
+              ${orders.reverse().map(o => {
+                const svc = SSM.getService(o.serviceId);
+                const buyer = SSM.getUser(o.buyerId);
+                return `<tr>
+                  <td style="font-family:var(--font-mono);font-size:.8rem;">${o.id}</td>
+                  <td><a href="service.html?id=${svc?.id}" class="text-primary">${svc?.title?.slice(0,25) || '—'}…</a></td>
+                  <td>${buyer?.name || '—'}</td>
+                  <td style="font-weight:600;color:var(--primary);">${SSM.formatCurrency(o.amount)}</td>
+                  <td>${SSM.getStatusBadge(o.status)}</td>
+                  <td>${SSM.formatDate(o.createdAt)}</td>
+                  <td>
+                    ${o.status === 'pending' ? `<button class="btn btn-primary btn-sm" onclick="updateStatus('${o.id}','in_progress')">Start</button>` : ''}
+                    ${o.status === 'in_progress' ? `<button class="btn btn-accent btn-sm" onclick="updateStatus('${o.id}','delivered')">Deliver</button>` : ''}
+                    <button class="btn btn-ghost btn-sm" onclick="window.location.href='pages/messages.html?user=${buyer?.id}'">💬</button>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : `<div class="empty-state"><div class="empty-icon">📦</div><h3>No orders yet</h3><p>Your orders will appear here</p></div>`}
+    `;
+  }
+
+  function renderMyOrders(main) {
+    const orders = SSM.orders.filter(o => o.buyerId === user.id);
+    main.innerHTML = `
+      <h2>My Orders</h2>
+      ${orders.length ? `
+        <div class="dashboard-section">
+          <table class="data-table">
+            <thead><tr><th>Service</th><th>Seller</th><th>Amount</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+            <tbody>
+              ${orders.reverse().map(o => {
+                const svc = SSM.getService(o.serviceId);
+                const seller = SSM.getUser(o.sellerId);
+                return `<tr>
+                  <td><a href="service.html?id=${svc?.id}" class="text-primary">${svc?.title?.slice(0,30) || '—'}…</a></td>
+                  <td>${seller?.name || '—'}</td>
+                  <td style="font-weight:600;color:var(--primary);">${SSM.formatCurrency(o.amount)}</td>
+                  <td>${SSM.getStatusBadge(o.status)}</td>
+                  <td>${SSM.formatDate(o.createdAt)}</td>
+                  <td style="display:flex;gap:.5rem;">
+                    ${o.status === 'delivered' && !o.review ? `<button class="btn btn-accent btn-sm" onclick="openReview('${o.id}')">⭐ Review</button>` : ''}
+                    ${o.status === 'delivered' ? `<button class="btn btn-primary btn-sm" onclick="updateStatus('${o.id}','completed')">✅ Approve</button>` : ''}
+                    <button class="btn btn-ghost btn-sm" onclick="window.location.href='pages/messages.html?user=${seller?.id}'">💬</button>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : `<div class="empty-state"><div class="empty-icon">📦</div><h3>No orders yet</h3><a href="browse.html" class="btn btn-primary mt-2">Browse Services</a></div>`}
+    `;
+  }
+
+  function renderEarnings(main) {
+    const orders  = SSM.orders.filter(o => o.sellerId === user.id && o.status === 'completed');
+    const total   = orders.reduce((a, b) => a + b.amount, 0);
+    const pending = SSM.orders.filter(o => o.sellerId === user.id && ['pending','in_progress'].includes(o.status)).reduce((a,b) => a+b.amount, 0);
+
+    main.innerHTML = `
+      <h2>Earnings</h2>
+      <div class="stats-row">
+        <div class="stat-widget"><div class="widget-icon">💰</div><div class="widget-num">${SSM.formatCurrency(total)}</div><div class="widget-label">Total Earned</div></div>
+        <div class="stat-widget"><div class="widget-icon">⏳</div><div class="widget-num">${SSM.formatCurrency(pending)}</div><div class="widget-label">Pending</div></div>
+        <div class="stat-widget"><div class="widget-icon">📦</div><div class="widget-num">${orders.length}</div><div class="widget-label">Paid Orders</div></div>
+        <div class="stat-widget"><div class="widget-icon">📈</div><div class="widget-num">${SSM.formatCurrency(orders.length ? Math.round(total/orders.length) : 0)}</div><div class="widget-label">Avg. Order</div></div>
+      </div>
+      <div class="dashboard-section">
+        <h3>Payment History</h3>
+        ${orders.length ? `
+          <table class="data-table">
+            <thead><tr><th>Service</th><th>Customer</th><th>Amount</th><th>Date</th></tr></thead>
+            <tbody>
+              ${orders.map(o => {
+                const svc = SSM.getService(o.serviceId);
+                const buyer = SSM.getUser(o.buyerId);
+                return `<tr>
+                  <td>${svc?.title?.slice(0,30) || '—'}…</td>
+                  <td>${buyer?.name || '—'}</td>
+                  <td style="font-weight:700;color:var(--accent);">+${SSM.formatCurrency(o.amount)}</td>
+                  <td>${SSM.formatDate(o.createdAt)}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        ` : '<p class="text-muted text-small">Complete orders to see earnings here.</p>'}
+      </div>
+    `;
+  }
+
+  function renderReviews(main) {
+    const reviews = SSM.orders.filter(o => o.buyerId === user.id && o.review);
+    main.innerHTML = `
+      <h2>My Reviews</h2>
+      <div class="dashboard-section">
+        ${reviews.length ? reviews.map(o => {
+          const svc = SSM.getService(o.serviceId);
+          const seller = SSM.getUser(o.sellerId);
+          return `
+            <div class="review-item">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                <div>
+                  <a href="service.html?id=${svc?.id}" class="text-primary fw-600">${svc?.title?.slice(0,40) || '—'}…</a>
+                  <div class="text-small text-muted">by ${seller?.name}</div>
+                </div>
+                <div class="review-stars">${'★'.repeat(o.review.rating)}${'☆'.repeat(5 - o.review.rating)}</div>
+              </div>
+              <p class="review-text mt-1">${o.review.text}</p>
+              <div class="review-date">${SSM.formatDate(o.review.date)}</div>
+            </div>
+          `;
+        }).join('') : `<div class="empty-state" style="padding:2rem 0"><div class="empty-icon">⭐</div><h3>No reviews yet</h3><p>Leave reviews after completed orders</p></div>`}
+      </div>
+    `;
+  }
+
+  function updateStatus(orderId, status) {
+    SSM.updateOrderStatus(orderId, status);
+    Toast.success(`Order status updated to ${status.replace('_', ' ')}`);
+    renderSection(activeSection);
+  }
+
+  function deleteService(id) {
+    if (confirm('Delete this service? This cannot be undone.')) {
+      SSM.deleteService(id);
+      Toast.success('Service deleted');
+      renderSection('services');
+    }
+  }
+
+  function openReview(orderId) {
+    reviewOrderId = orderId;
+    reviewRating  = 0;
+    document.getElementById('reviewTextModal').value = '';
+    document.querySelectorAll('#reviewStarsModal .star').forEach(s => s.classList.remove('filled'));
+    Modal.open('reviewModal');
+  }
+
+  function submitReview() {
+    if (!reviewRating) { Toast.error('Please select a rating'); return; }
+    const text = document.getElementById('reviewTextModal').value.trim();
+    if (!text) { Toast.error('Please write a review'); return; }
+    SSM.submitReview(reviewOrderId, reviewRating, text);
+    Modal.close('reviewModal');
+    Toast.success('Review submitted! Thank you.');
+    renderSection(activeSection);
+  }
+
+  // Initial render
+  renderSection(activeSection);
+</script>
+</body>
+</html>

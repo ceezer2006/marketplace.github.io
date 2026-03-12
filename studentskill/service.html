@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Service Detail — StudentSkill</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+</head>
+<body>
+
+<div id="navbar-container"></div>
+
+<div class="container section-sm" id="pageContent">
+  <!-- Injected by JS -->
+  <div class="empty-state">
+    <div class="spinner"></div>
+    <p class="mt-2">Loading service…</p>
+  </div>
+</div>
+
+<!-- Hire Now Modal -->
+<div class="modal-overlay" id="hireModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📋 Order Requirements</h3>
+      <button class="modal-close" onclick="Modal.close('hireModal')">✕</button>
+    </div>
+    <p class="text-muted text-small mb-2">Tell the student exactly what you need so they can deliver great work.</p>
+    <div class="form-group">
+      <label>Describe your requirements *</label>
+      <textarea class="form-control" id="requirementsInput" rows="5" placeholder="Be as specific as possible. Include any relevant details, links, or preferences…"></textarea>
+      <span class="form-error">Please describe your requirements</span>
+    </div>
+    <div id="hireOrderSummary" style="background:var(--bg);border-radius:var(--radius-sm);padding:1rem;margin-bottom:1.25rem;font-size:.875rem;"></div>
+    <button class="btn btn-primary btn-full" onclick="confirmOrder()">✅ Place Order</button>
+  </div>
+</div>
+
+<!-- Review Modal -->
+<div class="modal-overlay" id="reviewModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>⭐ Leave a Review</h3>
+      <button class="modal-close" onclick="Modal.close('reviewModal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Your Rating</label>
+      <div class="star-rating" id="reviewStars">
+        <span class="star" data-val="1">★</span>
+        <span class="star" data-val="2">★</span>
+        <span class="star" data-val="3">★</span>
+        <span class="star" data-val="4">★</span>
+        <span class="star" data-val="5">★</span>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Your Review</label>
+      <textarea class="form-control" id="reviewText" rows="4" placeholder="Share your experience…"></textarea>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="submitReview()">Submit Review</button>
+  </div>
+</div>
+
+<div id="footer-container"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+  renderNavbar();
+  renderFooter();
+
+  const serviceId = getParam('id');
+  const service = SSM.getService(serviceId);
+
+  let selectedRating = 0;
+  let currentOrderId = null;
+
+  if (!service) {
+    document.getElementById('pageContent').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">😕</div>
+        <h3>Service Not Found</h3>
+        <p>This service may have been removed</p>
+        <a href="browse.html" class="btn btn-primary mt-2">Browse Services</a>
+      </div>
+    `;
+  } else {
+    const seller = SSM.getUser(service.sellerId);
+    const sellerServices = SSM.getServicesBySeller(service.sellerId).filter(s => s.id !== serviceId);
+    const serviceReviews = SSM.orders.filter(o => o.serviceId === serviceId && o.review);
+
+    // Check if current user has a completed order for this service (can review)
+    const user = SSM.state.currentUser;
+    const userOrder = user ? SSM.orders.find(o => o.serviceId === serviceId && o.buyerId === user.id) : null;
+    const canReview = userOrder && userOrder.status === 'completed' && !userOrder.review;
+
+    document.getElementById('pageContent').innerHTML = `
+      <div class="breadcrumb mb-2" style="color:var(--text-muted);font-size:.82rem;">
+        <a href="index.html">Home</a> ›
+        <a href="browse.html">Browse</a> ›
+        <a href="browse.html?cat=${encodeURIComponent(service.category)}">${service.category}</a> ›
+        <span>${service.title.slice(0, 40)}…</span>
+      </div>
+
+      <div class="service-detail-layout">
+
+        <!-- Main Content -->
+        <div class="service-detail-main">
+          <h1 style="font-size:1.6rem;margin-bottom:1rem;">${service.title}</h1>
+
+          <!-- Seller info row -->
+          <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:.75rem;cursor:pointer" onclick="window.location.href='profile.html?id=${seller.id}'">
+              <div class="seller-avatar" style="width:42px;height:42px;font-size:1rem;">${seller.avatar}</div>
+              <div>
+                <div style="font-weight:600;font-size:.9rem;">${seller.name}</div>
+                <div style="font-size:.8rem;color:var(--text-muted);">${seller.university}</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:.25rem;font-size:.875rem;">
+              <span style="color:var(--warn);">★</span>
+              <strong>${service.rating}</strong>
+              <span style="color:var(--text-muted);">(${service.reviews} reviews)</span>
+            </div>
+            <span class="badge-category">${service.category}</span>
+          </div>
+
+          <!-- Service Image -->
+          <div class="service-img">${service.emoji}</div>
+
+          <!-- Tabs -->
+          <div id="detailTabs">
+            <div class="tabs">
+              <button class="tab-btn active" data-tab="tab-description">Description</button>
+              <button class="tab-btn" data-tab="tab-reviews">Reviews (${service.reviews})</button>
+              <button class="tab-btn" data-tab="tab-seller">About Seller</button>
+            </div>
+
+            <div id="tab-description" class="tab-content active">
+              <div style="white-space:pre-line;line-height:1.8;color:var(--text);">${service.description}</div>
+
+              ${service.tags.length ? `
+                <div style="margin-top:1.5rem;">
+                  <h4 style="margin-bottom:.75rem;">Tags</h4>
+                  <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+                    ${service.tags.map(t => `<span class="badge badge-progress">#${t}</span>`).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <div id="tab-reviews" class="tab-content">
+              ${canReview ? `
+                <div class="alert alert-info mb-2">You can leave a review for this completed order.</div>
+                <button class="btn btn-outline btn-sm mb-3" onclick="openReviewModal('${userOrder.id}')">+ Leave Review</button>
+              ` : ''}
+              ${serviceReviews.length ? serviceReviews.map(o => {
+                const buyer = SSM.getUser(o.buyerId);
+                return `
+                  <div class="review-item">
+                    <div class="review-header">
+                      <div class="seller-avatar" style="width:32px;height:32px;font-size:.75rem;">${buyer?.avatar || '?'}</div>
+                      <div>
+                        <strong style="font-size:.875rem;">${buyer?.name || 'Anonymous'}</strong>
+                        <div class="review-stars">${'★'.repeat(o.review.rating)}${'☆'.repeat(5 - o.review.rating)}</div>
+                      </div>
+                      <span class="review-date" style="margin-left:auto;">${SSM.formatDate(o.review.date)}</span>
+                    </div>
+                    <p class="review-text">${o.review.text}</p>
+                  </div>
+                `;
+              }).join('') : `<div class="empty-state" style="padding:2rem 0;"><div class="empty-icon">💬</div><p>No reviews yet. Be the first!</p></div>`}
+            </div>
+
+            <div id="tab-seller" class="tab-content">
+              <div style="display:flex;gap:1.5rem;align-items:flex-start;flex-wrap:wrap;">
+                <div style="flex:1;min-width:200px;">
+                  <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1rem;cursor:pointer" onclick="window.location.href='profile.html?id=${seller.id}'">
+                    <div class="seller-avatar" style="width:56px;height:56px;font-size:1.3rem;">${seller.avatar}</div>
+                    <div>
+                      <h3 style="margin:0;">${seller.name}</h3>
+                      <p style="font-size:.85rem;margin:0;">${seller.university}</p>
+                    </div>
+                  </div>
+                  <p style="font-size:.875rem;line-height:1.7;margin-bottom:1rem;">${seller.bio}</p>
+                  <div style="display:flex;gap:1.5rem;flex-wrap:wrap;">
+                    <div><div style="font-weight:700;color:var(--primary);">${seller.rating || '—'}</div><div style="font-size:.8rem;color:var(--text-muted);">Rating</div></div>
+                    <div><div style="font-weight:700;color:var(--primary);">${seller.completedOrders}</div><div style="font-size:.8rem;color:var(--text-muted);">Orders</div></div>
+                    <div><div style="font-weight:700;color:var(--primary);">${seller.skills.length}</div><div style="font-size:.8rem;color:var(--text-muted);">Skills</div></div>
+                  </div>
+                </div>
+              </div>
+              ${sellerServices.length ? `
+                <h4 style="margin-top:1.5rem;margin-bottom:1rem;">Other Services by ${seller.name.split(' ')[0]}</h4>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1rem;">
+                  ${sellerServices.slice(0, 3).map(s => renderServiceCard(s)).join('')}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+
+        <!-- Order Sidebar -->
+        <div class="service-detail-sidebar">
+          <div class="order-card">
+            <div class="price-big">${SSM.formatCurrency(service.price)}</div>
+            <p style="font-size:.875rem;margin-bottom:1rem;">${service.title.slice(0, 60)}…</p>
+
+            <div class="delivery-info">
+              <div class="info-item"><span>⏱️</span><span>${service.deliveryDays} day${service.deliveryDays > 1 ? 's' : ''} delivery</span></div>
+              <div class="info-item"><span>🔄</span><span>${service.revisions} revision${service.revisions !== 1 ? 's' : ''}</span></div>
+            </div>
+
+            <button class="btn btn-primary btn-full btn-lg mb-2" onclick="openHireModal()">🚀 Hire Now</button>
+            <button class="btn btn-outline btn-full" onclick="contactSeller('${seller.id}')">💬 Contact Seller</button>
+
+            <div style="margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid var(--border);font-size:.8rem;color:var(--text-muted);display:flex;flex-direction:column;gap:.35rem;">
+              <span>🛡️ Secure payment & delivery</span>
+              <span>✅ ${service.orders} orders completed</span>
+              <span>⭐ ${service.rating} average rating</span>
+            </div>
+          </div>
+
+          <!-- Seller mini-card -->
+          <div class="card mt-2" style="cursor:pointer;" onclick="window.location.href='profile.html?id=${seller.id}'">
+            <div class="card-body" style="display:flex;gap:.75rem;align-items:center;">
+              <div class="seller-avatar" style="width:46px;height:46px;font-size:1.1rem;flex-shrink:0;">${seller.avatar}</div>
+              <div>
+                <div style="font-weight:600;font-size:.875rem;">${seller.name}</div>
+                <div style="font-size:.8rem;color:var(--text-muted);">${seller.university}</div>
+                <div style="font-size:.8rem;color:var(--warn);">★ ${seller.rating || '—'} · ${seller.completedOrders} orders</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Init tabs
+    initTabs(document.getElementById('detailTabs'));
+
+    // Init review stars
+    initStarRating(document.getElementById('reviewStars'), val => { selectedRating = val; });
+  }
+
+  function openHireModal() {
+    if (!SSM.state.currentUser) {
+      Toast.info('Please log in to place an order');
+      setTimeout(() => window.location.href = 'login.html', 800);
+      return;
+    }
+    if (SSM.state.currentUser.role === 'student' && SSM.state.currentUser.id === service.sellerId) {
+      Toast.error("You can't hire your own service");
+      return;
+    }
+    document.getElementById('hireOrderSummary').innerHTML = `
+      <div style="display:flex;justify-content:space-between;margin-bottom:.5rem;">
+        <span style="color:var(--text-muted);">Service</span>
+        <span style="font-weight:600;">${service.title.slice(0, 40)}…</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:.5rem;">
+        <span style="color:var(--text-muted);">Delivery</span>
+        <span>${service.deliveryDays} day${service.deliveryDays > 1 ? 's' : ''}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:1rem;font-weight:700;color:var(--primary);">
+        <span>Total</span>
+        <span>${SSM.formatCurrency(service.price)}</span>
+      </div>
+    `;
+    Modal.open('hireModal');
+  }
+
+  function confirmOrder() {
+    const req = document.getElementById('requirementsInput').value.trim();
+    if (!req) {
+      Toast.error('Please describe your requirements');
+      return;
+    }
+    const order = SSM.placeOrder(serviceId, req);
+    if (order) {
+      Modal.close('hireModal');
+      Toast.success('🎉 Order placed successfully! Check your dashboard.');
+      setTimeout(() => window.location.href = 'dashboard.html', 1500);
+    }
+  }
+
+  function contactSeller(sellerId) {
+    if (!SSM.state.currentUser) {
+      Toast.info('Please log in to message the seller');
+      setTimeout(() => window.location.href = 'login.html', 800);
+      return;
+    }
+    window.location.href = `pages/messages.html?user=${sellerId}`;
+  }
+
+  function openReviewModal(orderId) {
+    currentOrderId = orderId;
+    Modal.open('reviewModal');
+  }
+
+  function submitReview() {
+    if (selectedRating === 0) { Toast.error('Please select a rating'); return; }
+    const text = document.getElementById('reviewText').value.trim();
+    if (!text) { Toast.error('Please write a review'); return; }
+    SSM.submitReview(currentOrderId, selectedRating, text);
+    Modal.close('reviewModal');
+    Toast.success('Thank you for your review!');
+    setTimeout(() => location.reload(), 1000);
+  }
+</script>
+</body>
+</html>

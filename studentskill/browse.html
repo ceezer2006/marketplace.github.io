@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse Services — StudentSkill</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+</head>
+<body>
+
+<div id="navbar-container"></div>
+
+<div class="page-header">
+  <div class="container">
+    <div class="breadcrumb"><a href="index.html">Home</a> › Browse Services</div>
+    <h1 id="pageTitle">Browse Services</h1>
+    <p id="pageSubtitle">Explore affordable services from talented university students</p>
+  </div>
+</div>
+
+<div class="container section-sm">
+  <div class="browse-layout">
+
+    <!-- Sidebar Filters -->
+    <aside class="browse-sidebar">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <h3>Filters</h3>
+        <button class="btn btn-ghost btn-sm" onclick="clearFilters()">Clear all</button>
+      </div>
+
+      <div class="filter-section">
+        <h4>Category</h4>
+        <div id="categoryFilters"></div>
+      </div>
+
+      <div class="filter-section">
+        <h4>Max Price (₦)</h4>
+        <input type="range" id="priceRange" min="500" max="100000" step="500" value="100000"
+               style="width:100%;accent-color:var(--primary);" oninput="updatePriceLabel()">
+        <div style="display:flex;justify-content:space-between;font-size:.8rem;color:var(--text-muted);margin-top:.25rem;">
+          <span>₦500</span>
+          <span id="priceLabel" style="font-weight:600;color:var(--primary);">Any</span>
+          <span>₦100K+</span>
+        </div>
+      </div>
+
+      <div class="filter-section">
+        <h4>Minimum Rating</h4>
+        <div id="ratingFilters">
+          <label class="filter-option"><input type="radio" name="rating" value="0" checked onchange="applyFilters()"> Any rating</label>
+          <label class="filter-option"><input type="radio" name="rating" value="4.5" onchange="applyFilters()"> ★ 4.5+</label>
+          <label class="filter-option"><input type="radio" name="rating" value="4" onchange="applyFilters()"> ★ 4.0+</label>
+          <label class="filter-option"><input type="radio" name="rating" value="3.5" onchange="applyFilters()"> ★ 3.5+</label>
+        </div>
+      </div>
+
+      <div class="filter-section">
+        <h4>Delivery Time</h4>
+        <label class="filter-option"><input type="radio" name="delivery" value="" checked onchange="applyFilters()"> Any</label>
+        <label class="filter-option"><input type="radio" name="delivery" value="1" onchange="applyFilters()"> 1 day</label>
+        <label class="filter-option"><input type="radio" name="delivery" value="3" onchange="applyFilters()"> Up to 3 days</label>
+        <label class="filter-option"><input type="radio" name="delivery" value="7" onchange="applyFilters()"> Up to 7 days</label>
+      </div>
+
+      <button class="btn btn-primary btn-full btn-sm" onclick="applyFilters()">Apply Filters</button>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="browse-main">
+      <div class="browse-header">
+        <p id="resultsCount" class="text-muted text-small"></p>
+        <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;">
+          <select class="sort-select" id="sortSelect" onchange="applyFilters()">
+            <option value="relevance">Best Match</option>
+            <option value="rating">Highest Rated</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="orders">Most Orders</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Active filter tags -->
+      <div id="activeTags" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem;"></div>
+
+      <div class="services-grid" id="servicesGrid">
+        <!-- Service cards injected here -->
+      </div>
+
+      <div id="emptyState" class="empty-state hidden">
+        <div class="empty-icon">🔍</div>
+        <h3>No services found</h3>
+        <p>Try adjusting your search or filters</p>
+        <button class="btn btn-primary mt-2" onclick="clearFilters()">Clear Filters</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="footer-container"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+  renderNavbar('browse');
+  renderFooter();
+
+  // Read URL params
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlQuery = urlParams.get('q') || '';
+  const urlCat   = urlParams.get('cat') || '';
+
+  // Build category filter checkboxes
+  const cats = [...new Set(SSM.services.map(s => s.category))];
+  const catContainer = document.getElementById('categoryFilters');
+  cats.forEach(cat => {
+    const checked = urlCat === cat ? 'checked' : '';
+    catContainer.innerHTML += `
+      <label class="filter-option">
+        <input type="checkbox" value="${cat}" ${checked} onchange="applyFilters()">
+        <span>${cat}</span>
+      </label>
+    `;
+  });
+
+  // Update page title based on search/cat
+  if (urlQuery) {
+    document.getElementById('pageTitle').textContent = `Results for "${urlQuery}"`;
+    document.getElementById('pageSubtitle').textContent = 'Showing matching services';
+  } else if (urlCat) {
+    document.getElementById('pageTitle').textContent = urlCat;
+    document.getElementById('pageSubtitle').textContent = `Showing services in ${urlCat}`;
+  }
+
+  function getFilters() {
+    const checkedCats = [...document.querySelectorAll('#categoryFilters input:checked')].map(i => i.value);
+    const priceMax = parseInt(document.getElementById('priceRange').value);
+    const rating = parseFloat(document.querySelector('input[name=rating]:checked')?.value || 0);
+    const delivery = document.querySelector('input[name=delivery]:checked')?.value || '';
+    const sort = document.getElementById('sortSelect').value;
+    return { checkedCats, priceMax, rating, delivery, sort };
+  }
+
+  function updatePriceLabel() {
+    const val = parseInt(document.getElementById('priceRange').value);
+    document.getElementById('priceLabel').textContent = val >= 100000 ? 'Any' : '₦' + val.toLocaleString();
+    applyFilters();
+  }
+
+  function applyFilters() {
+    const { checkedCats, priceMax, rating, delivery, sort } = getFilters();
+    const q = document.getElementById('navSearchInput')?.value || urlQuery;
+
+    const filters = {
+      category: checkedCats,
+      priceMax: priceMax >= 100000 ? Infinity : priceMax,
+      rating,
+      delivery,
+    };
+
+    let results = SSM.search(q, filters);
+
+    // Sort
+    if (sort === 'rating')      results.sort((a, b) => b.rating - a.rating);
+    else if (sort === 'price_asc')  results.sort((a, b) => a.price - b.price);
+    else if (sort === 'price_desc') results.sort((a, b) => b.price - a.price);
+    else if (sort === 'orders')     results.sort((a, b) => b.orders - a.orders);
+
+    renderGrid(results);
+    renderActiveTags(checkedCats, priceMax, rating, delivery);
+  }
+
+  function renderGrid(services) {
+    const grid = document.getElementById('servicesGrid');
+    const empty = document.getElementById('emptyState');
+    const count = document.getElementById('resultsCount');
+
+    if (!services.length) {
+      grid.innerHTML = '';
+      empty.classList.remove('hidden');
+      count.textContent = '0 services found';
+      return;
+    }
+
+    empty.classList.add('hidden');
+    count.textContent = `${services.length} service${services.length !== 1 ? 's' : ''} found`;
+    grid.innerHTML = services.map(s => renderServiceCard(s)).join('');
+  }
+
+  function renderActiveTags(cats, price, rating, delivery) {
+    const tags = document.getElementById('activeTags');
+    let html = '';
+    cats.forEach(c => {
+      html += `<span class="badge badge-progress" style="cursor:pointer" onclick="removeCatFilter('${c}')">${c} ✕</span>`;
+    });
+    if (price < 100000) html += `<span class="badge badge-pending" style="cursor:pointer" onclick="clearPrice()">Max ₦${price.toLocaleString()} ✕</span>`;
+    if (rating > 0)     html += `<span class="badge badge-delivered" style="cursor:pointer" onclick="clearRating()">★ ${rating}+ ✕</span>`;
+    tags.innerHTML = html;
+  }
+
+  function removeCatFilter(cat) {
+    const el = document.querySelector(`#categoryFilters input[value="${cat}"]`);
+    if (el) el.checked = false;
+    applyFilters();
+  }
+  function clearPrice() {
+    document.getElementById('priceRange').value = 100000;
+    updatePriceLabel();
+  }
+  function clearRating() {
+    document.querySelector('input[name=rating][value="0"]').checked = true;
+    applyFilters();
+  }
+  function clearFilters() {
+    document.querySelectorAll('#categoryFilters input').forEach(i => i.checked = false);
+    document.getElementById('priceRange').value = 100000;
+    document.querySelector('input[name=rating][value="0"]').checked = true;
+    document.querySelector('input[name=delivery][value=""]').checked = true;
+    updatePriceLabel();
+    applyFilters();
+  }
+
+  // Initial render
+  applyFilters();
+</script>
+</body>
+</html>
